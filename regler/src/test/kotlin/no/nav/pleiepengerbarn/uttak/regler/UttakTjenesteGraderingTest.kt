@@ -6,6 +6,8 @@ import no.nav.pleiepengerbarn.uttak.regler.UttaksperiodeAsserts.sjekkOppfylt
 import no.nav.pleiepengerbarn.uttak.regler.domene.RegelGrunnlag
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.LocalDate
@@ -28,6 +30,81 @@ internal class UttakTjenesteGraderingTest {
     private val helePerioden =
         LukketPeriode(LocalDate.of(2020, Month.JANUARY, 1), LocalDate.of(2020, Month.JANUARY, 31))
     private val helePeriodenSøktUttak = SøktUttak(helePerioden)
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    internal fun `Arbeidsforhold og aktiviteter med normalarbeidstid 0 returneres uten å påvirke andre grader`(nyeRegler: Boolean) {
+        val periode = LukketPeriode("2020-01-06/2020-01-10")
+        val vanligArbeid = Arbeidsforhold(type = "AT", arbeidsforholdId = arbeidsforhold1)
+        val nullNormalarbeidstid = mapOf(
+            Arbeidsforhold(type = "AT", arbeidsforholdId = arbeidsforhold2) to
+                ArbeidsforholdPeriodeInfo(Duration.ZERO, Duration.ofHours(2), true),
+            Arbeidsforhold(type = Arbeidstype.FRILANSER.kode) to
+                ArbeidsforholdPeriodeInfo(Duration.ZERO, Duration.ZERO, false)
+        )
+        val arbeid = nullNormalarbeidstid + (vanligArbeid to ArbeidsforholdPeriodeInfo(FULL_DAG, INGENTING))
+        val behandlingUUID = nesteBehandlingUUID()
+        val grunnlag = RegelGrunnlag(
+            saksnummer = nesteSaksnummer(),
+            søker = Søker(aktørId = aktørIdSøker),
+            barn = Barn(aktørId = aktørIdBarn),
+            pleiebehov = mapOf(periode to Pleiebehov.PROSENT_100),
+            søktUttak = listOf(SøktUttak(periode)),
+            arbeid = arbeid.map { (arbeidsforhold, info) -> Arbeid(arbeidsforhold, mapOf(periode to info)) },
+            behandlingUUID = behandlingUUID,
+            virkningstidspunktForRegelPrBehandling = if (nyeRegler) mapOf(
+                behandlingUUID to VirkningstidspunktForRegler(mapOf(RegelSett.NY_ELLER_BORTFALT_AKTIVITET to periode.fom))
+            ) else emptyMap()
+        )
+
+        val uttaksplan = UttakTjeneste.uttaksplan(grunnlag)
+
+        assertThat(uttaksplan.perioder.keys).containsExactly(periode)
+        val resultat = uttaksplan.perioder.getValue(periode)
+        assertThat(resultat.uttaksgrad).isEqualByComparingTo(HUNDRE_PROSENT)
+        assertThat(resultat.utbetalingsgrader.map { it.arbeidsforhold }).containsExactlyInAnyOrderElementsOf(arbeid.keys)
+        assertThat(resultat.utbetalingsgrader.single { it.arbeidsforhold == vanligArbeid }.utbetalingsgrad)
+            .isEqualByComparingTo(HUNDRE_PROSENT)
+        nullNormalarbeidstid.forEach { (arbeidsforhold, info) ->
+            val grad = resultat.utbetalingsgrader.single { it.arbeidsforhold == arbeidsforhold }
+            assertThat(grad.utbetalingsgrad).isEqualByComparingTo(Prosent.ZERO)
+            assertThat(grad.normalArbeidstid).isEqualTo(Duration.ZERO)
+            assertThat(grad.faktiskArbeidstid).isEqualTo(info.jobberNå)
+            assertThat(grad.tilkommet).isEqualTo(info.tilkommet)
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    internal fun `Uttaksperiode returneres når eneste arbeidsforhold har 0 normalarbeidstid`(nyeRegler: Boolean) {
+        val periode = LukketPeriode("2020-01-06/2020-01-10")
+        val behandlingUUID = nesteBehandlingUUID()
+        val grunnlag = RegelGrunnlag(
+            saksnummer = nesteSaksnummer(),
+            søker = Søker(aktørId = aktørIdSøker),
+            barn = Barn(aktørId = aktørIdBarn),
+            pleiebehov = mapOf(periode to Pleiebehov.PROSENT_100),
+            søktUttak = listOf(SøktUttak(periode)),
+            arbeid = mapOf(
+                arbeidsforhold1 to mapOf(periode to ArbeidsforholdPeriodeInfo(Duration.ZERO, Duration.ZERO))
+            ).somArbeid(),
+            behandlingUUID = behandlingUUID,
+            virkningstidspunktForRegelPrBehandling = if (nyeRegler) mapOf(
+                behandlingUUID to VirkningstidspunktForRegler(mapOf(RegelSett.NY_ELLER_BORTFALT_AKTIVITET to periode.fom))
+            ) else emptyMap()
+        )
+
+        val uttaksplan = UttakTjeneste.uttaksplan(grunnlag)
+
+        assertThat(uttaksplan.perioder.keys).containsExactly(periode)
+        val resultat = uttaksplan.perioder.getValue(periode)
+        assertThat(resultat.utbetalingsgrader).hasSize(1)
+        val grad = resultat.utbetalingsgrader.single()
+        assertThat(grad.arbeidsforhold.arbeidsforholdId).isEqualTo(arbeidsforhold1)
+        assertThat(grad.utbetalingsgrad).isEqualByComparingTo(Prosent.ZERO)
+        assertThat(grad.normalArbeidstid).isEqualTo(Duration.ZERO)
+        assertThat(grad.faktiskArbeidstid).isEqualTo(Duration.ZERO)
+    }
 
     @Test
     internal fun `En uttaksperiode med overlappende tilsynsperiode skal føre til redusert grad på uttaksperiode`() {

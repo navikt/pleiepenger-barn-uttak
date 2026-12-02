@@ -192,7 +192,6 @@ object BeregnUtbetalingsgrader {
             if (overstyrtInput != null && overstyrtInput.overstyrtUtbetalingsgradPerArbeidsforhold.any { it.arbeidsforhold == arbeidsforhold }) {
                 utbetalingsgrader[arbeidsforhold] = utledGradForOverstyrte(arbeidsforhold, info, overstyrtInput)
             }
-            // Arbeidsforhold uten normalarbeidstid ignoreres
             else if (info.jobberNormalt > Duration.ZERO) {
                 // Finner prosentandel for aktivitet
                 val fordelingsprosent = fordeling[arbeidsforhold]
@@ -218,6 +217,14 @@ object BeregnUtbetalingsgrader {
 
                 // trekker antall timer som dekkes for aktivitet fra restverdi som dekkes
                 sumTimerForbrukt += timerForbrukt
+            } else if (info.jobberNormalt == Duration.ZERO) {
+                utbetalingsgrader[arbeidsforhold] = Utbetalingsgrad(
+                    utbetalingsgrad = Prosent.ZERO,
+                    normalArbeidstid = info.jobberNormalt,
+                    faktiskArbeidstid = info.jobberNå,
+                    tilkommet = info.tilkommet,
+                    overstyrt = false
+                )
             }
         }
         return UtbetalingsgraderOgGjenværendeTimerSomDekkes(
