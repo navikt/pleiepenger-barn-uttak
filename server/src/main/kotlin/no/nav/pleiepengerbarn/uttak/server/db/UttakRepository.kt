@@ -107,6 +107,16 @@ internal class UttakRepository {
         slettTidligereUttaksplan(behandlingId)
     }
 
+    internal fun hentArbeid(behandlingId: UUID): List<Arbeid> {
+        val json = jdbcTemplate.queryForObject(
+            "select regel_grunnlag from uttaksresultat where behandling_id = :behandling_id and slettet=false",
+            mapOf("behandling_id" to behandlingId),
+            String::class.java
+        ) ?: throw IllegalStateException("Mangler regelgrunnlag for behandling $behandlingId")
+        val arbeid = mapper.readTree(json).required("arbeid")
+        return mapper.readerForListOf(Arbeid::class.java).readValue(arbeid)
+    }
+
     internal fun hent(saksnummer:Saksnummer): Uttaksplan? {
         val sisteBehandlingUUID = finnForrigeBehandlingUUID(saksnummer, null)
         if (sisteBehandlingUUID != null) {

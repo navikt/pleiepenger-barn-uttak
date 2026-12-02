@@ -34,6 +34,7 @@ class UttakplanApi {
 
     companion object {
         const val UttaksplanPath = "/uttaksplan"
+        const val UttaksplanForGuiPath = "/uttaksplanForGui"
         const val UttaksplanSimuleringPath = "/uttaksplan/simulering"
         const val UttaksplanSimuleringSluttfasePath = "/uttaksplan/simuleringLivetsSluttfase"
         const val UttaksplanNedjusterSøkersUttaksgradPath = "/uttaksplan/nedjusterUttaksgrad"
@@ -78,6 +79,53 @@ class UttakplanApi {
         return ResponseEntity
             .created(uri)
             .body(nyUttaksplan)
+    }
+
+    @PostMapping(
+        UttaksplanForGuiPath,
+        consumes = [MediaType.APPLICATION_JSON_VALUE],
+        produces = [MediaType.APPLICATION_JSON_VALUE]
+    )
+    @Operation(description = "Simuler uttaksplan for GUI uten å lagre resultatet.")
+    fun uttaksplanForGui(
+        @RequestBody uttaksgrunnlag: Uttaksgrunnlag
+    ): ResponseEntity<Simulering> {
+        logger.info("Simulerer uttaksplan for GUI for behandling=${uttaksgrunnlag.behandlingUUID}")
+        val simulering = simuler(uttaksgrunnlag)
+        val arbeidPrBehandling = mutableMapOf<BehandlingUUID, List<Arbeid>>()
+        val forrige = simulering.forrigeUttaksplan?.let { berikForGui(it, arbeidPrBehandling) }
+        arbeidPrBehandling[uttaksgrunnlag.behandlingUUID] = uttaksgrunnlag.arbeid
+        return ResponseEntity.ok(simulering.copy(
+            forrigeUttaksplan = forrige,
+            simulertUttaksplan = berikForGui(simulering.simulertUttaksplan, arbeidPrBehandling)
+        ))
+    }
+
+    @GetMapping(UttaksplanForGuiPath, produces = [MediaType.APPLICATION_JSON_VALUE])
+    @Operation(description = "Hent lagret uttaksplan beriket for GUI uten å beregne eller lagre på nytt.")
+    fun hentUttaksplanForGui(
+        @RequestParam behandlingUUID: BehandlingUUID,
+        @RequestParam slåSammenLikePerioder: Boolean = false
+    ): ResponseEntity<Uttaksplan> {
+        logger.info("Henter uttaksplan for GUI for behandling=$behandlingUUID")
+        val uuid = try {
+            UUID.fromString(behandlingUUID)
+        } catch (e: IllegalArgumentException) {
+            return ResponseEntity.badRequest().build()
+        }
+        val plan = uttakRepository.hent(uuid) ?: return ResponseEntity.noContent().build()
+        val visningsplan = berikForGui(plan, mutableMapOf())
+        return ResponseEntity.ok(if (slåSammenLikePerioder) visningsplan.slåSammenLikePerioder() else visningsplan)
+    }
+
+    private fun berikForGui(
+        uttaksplan: Uttaksplan,
+        arbeidPrBehandling: MutableMap<BehandlingUUID, List<Arbeid>>
+    ): Uttaksplan {
+        uttaksplan.perioder.values.map { it.kildeBehandlingUUID }.distinct().forEach { kilde ->
+            arbeidPrBehandling.getOrPut(kilde) { uttakRepository.hentArbeid(UUID.fromString(kilde)) }
+        }
+        return UttaksplanForGuiMapper.berik(uttaksplan, arbeidPrBehandling)
     }
 
     @Deprecated("Bruk den andre simulerUttaksplan istedet")

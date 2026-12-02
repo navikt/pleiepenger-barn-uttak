@@ -69,7 +69,7 @@ object EndringsstatusOppdaterer {
             uttaksgrad = this.uttaksgrad.setScale(2, RoundingMode.HALF_UP),
             søkersTapteArbeidstid = this.søkersTapteArbeidstid?.setScale(2, RoundingMode.HALF_UP),
             pleiebehov = this.pleiebehov.setScale(2, RoundingMode.HALF_UP),
-            utbetalingsgrader = this.utbetalingsgrader.map {
+            utbetalingsgrader = this.utbetalingsgraderForSammenligning().map {
                 it.copy(
                     utbetalingsgrad = it.utbetalingsgrad.setScale(
                         2,
@@ -110,7 +110,7 @@ object EndringsstatusOppdaterer {
             uttaksgrad = this.uttaksgrad.setScale(2, RoundingMode.HALF_UP),
             søkersTapteArbeidstid = this.søkersTapteArbeidstid?.setScale(2, RoundingMode.HALF_UP),
             pleiebehov = this.pleiebehov.setScale(2, RoundingMode.HALF_UP),
-            utbetalingsgrader = this.utbetalingsgrader.map {
+            utbetalingsgrader = this.utbetalingsgraderForSammenligning().map {
                 it.copy(
                     utbetalingsgrad = it.utbetalingsgrad.setScale(
                         2,
@@ -135,5 +135,8 @@ object EndringsstatusOppdaterer {
             utenlandsoppholdUtenÅrsak = false
         )
     }
+
+    private fun UttaksperiodeInfo.utbetalingsgraderForSammenligning() =
+        utbetalingsgrader.filterNot { it.normalArbeidstid.isZero && it.utbetalingsgrad.signum() == 0 }
 }
 
