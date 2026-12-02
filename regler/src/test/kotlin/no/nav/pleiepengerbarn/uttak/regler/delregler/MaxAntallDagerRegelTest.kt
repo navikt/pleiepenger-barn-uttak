@@ -15,6 +15,55 @@ class MaxAntallDagerRegelTest {
     private val regel: MaxAntallDagerRegel = MaxAntallDagerRegel()
 
     @Test
+    internal fun `PILS med en halv kvotedag igjen bevarer utbetalingsgrad 0 for aktivitet med normalarbeidstid 0`() {
+        val periode = LukketPeriode("2020-03-30/2020-03-31")
+        val aktivitetMed0Normalarbeidstid = Arbeidsforhold(type = Arbeidstype.FRILANSER.kode)
+        val arbeidsforholdMed0Normalarbeidstid = Arbeidsforhold(type = "AT", arbeidsforholdId = "normalarbeidstid-0")
+        val opprinneligGrunnlag = dummyRegelGrunnlag(periode)
+        val grunnlag = opprinneligGrunnlag.copy(
+            arbeid = opprinneligGrunnlag.arbeid + listOf(aktivitetMed0Normalarbeidstid, arbeidsforholdMed0Normalarbeidstid).map {
+                Arbeid(it, mapOf(periode to ArbeidsforholdPeriodeInfo(Duration.ZERO, Duration.ZERO)))
+            },
+            forrigeUttaksplan = Uttaksplan(
+                mapOf(
+                    // 59 virkedager med 100 % uttak bruker 59 kvotedager.
+                    LukketPeriode("2020-01-06/2020-03-26") to dummyUttaksperiodeInfo(),
+                    // 50 % uttak 27. mars gir totalt 59,5 brukte kvotedager.
+                    LukketPeriode("2020-03-27/2020-03-27") to dummyUttaksperiodeInfo(uttaksgrad = Prosent(50))
+                )
+            ),
+            kravprioritetForBehandlinger = mapOf(
+                LukketPeriode("2020-01-06/2020-03-27") to listOf(opprinneligGrunnlag.behandlingUUID)
+            )
+        )
+
+        val resultat = UttakTjeneste.uttaksplan(grunnlag)
+
+        // 30. mars får 50 % uttak og bruker den siste halve kvotedagen.
+        val delvisOppfylt = resultat.perioder.getValue(LukketPeriode("2020-03-30/2020-03-30"))
+        assertThat(delvisOppfylt.utfall).isEqualTo(Utfall.OPPFYLT)
+        assertThat(delvisOppfylt.årsaker).containsExactly(Årsak.AVKORTET_MOT_KVOTE)
+        assertThat(delvisOppfylt.uttaksgrad).isEqualByComparingTo(Prosent(50))
+        assertThat(delvisOppfylt.utbetalingsgrader).hasSize(3)
+        listOf(aktivitetMed0Normalarbeidstid, arbeidsforholdMed0Normalarbeidstid).forEach { arbeidsforhold ->
+            val grad = delvisOppfylt.utbetalingsgrader.single { it.arbeidsforhold == arbeidsforhold }
+            assertThat(grad.normalArbeidstid).isEqualTo(Duration.ZERO)
+            assertThat(grad.utbetalingsgrad).isEqualByComparingTo(Prosent.ZERO)
+        }
+        assertThat(delvisOppfylt.utbetalingsgrader.single { it.arbeidsforhold.arbeidsforholdId == arbeidsforhold1 }.utbetalingsgrad)
+            .isEqualByComparingTo(Prosent(50))
+        // Kvoten er brukt opp, så 31. mars avslås.
+        val avslått = resultat.perioder.getValue(LukketPeriode("2020-03-31/2020-03-31"))
+        assertThat(avslått.utfall).isEqualTo(Utfall.IKKE_OPPFYLT)
+        assertThat(avslått.utbetalingsgrader).allSatisfy {
+            assertThat(it.utbetalingsgrad).isEqualByComparingTo(Prosent.ZERO)
+        }
+        // 59,5 + 0,5 = 60 kvotedager. Kvoten telles per uttaksdag og uttaksgrad,
+        // ikke per arbeidsforhold. Aktivitetene med normalarbeidstid 0 gir ikke ekstra forbruk.
+        assertThat(resultat.kvoteInfo!!.totaltForbruktKvote).isEqualByComparingTo(Prosent(60))
+    }
+
+    @Test
     internal fun `Pleiepenger sykt barn skal få innvilget uavhengig av kvote, og kvoteInfo skal derfor ikke være satt`() {
         val periode1 = LukketPeriode("2020-01-06/2020-04-03") // 65 dager
         val søkersUttaksplan = Uttaksplan(
