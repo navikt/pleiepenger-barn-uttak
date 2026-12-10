@@ -156,9 +156,11 @@ private fun UttaksperiodeInfo.settDelvisOppfyltAvkortetMotKvote(uttaksgrad: Pros
         utfall = Utfall.OPPFYLT,
         uttaksgrad = uttaksgrad,
         utbetalingsgrader = this.utbetalingsgrader.map {
-            it.copy(
-                utbetalingsgrad = uttaksgrad
-            )
+            if (it.normalArbeidstid.isZero && it.utbetalingsgrad.signum() == 0) {
+                it
+            } else {
+                it.copy(utbetalingsgrad = uttaksgrad)
+            }
         }
     )
 }
