@@ -65,7 +65,7 @@ internal object UttaksplanRegler {
         if (ikkeOverStyrIkkeOppfyltPeriodeRegel && ikkeOppfyltÅrsaker.isNotEmpty()) {
             return ikkeOppfyltÅrsaker
         } else if (overstyrtÅrsak != null) {
-            return setOf(overstyrtÅrsak!!)
+            return setOf(overstyrtÅrsak)
         }
         return ikkeOppfyltÅrsaker
     }
@@ -198,7 +198,7 @@ internal object UttaksplanRegler {
         val overseEtablertTilsynÅrsak = grunnlag.avklarOverseEtablertTilsynÅrsak(periode, etablertTilsyn)
         val overstyrtInput = grunnlag.finnOverstyrtInput(periode)
 
-        val inntektsgradering = grunnlag.finnInntektsgradering(periode);
+        val inntektsgradering = grunnlag.finnInntektsgradering(periode)
 
         val beregnet = BeregnGrader.beregn(
             BeregnGraderGrunnlag(
@@ -216,7 +216,7 @@ internal object UttaksplanRegler {
                 inntektsgradering = inntektsgradering,
             )
         )
-        return beregnet;
+        return beregnet
     }
 
     private fun RegelGrunnlag.avklarOverseEtablertTilsynÅrsak(

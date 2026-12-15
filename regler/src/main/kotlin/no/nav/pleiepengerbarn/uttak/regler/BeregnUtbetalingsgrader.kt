@@ -146,6 +146,9 @@ object BeregnUtbetalingsgrader {
         info: ArbeidsforholdPeriodeInfo,
         overstyrtInput: OverstyrtInput
     ): Utbetalingsgrad {
+        if (info.jobberNormalt.isZero) {
+            throw ValideringException("Kan ikke overstyre utbetalingsgrad for aktivitet med normalarbeidstid 0.")
+        }
         val overstyrtUtbetalingsgradPåArbeidsforhold: OverstyrtUtbetalingsgradPerArbeidsforhold? =
             overstyrtInput.overstyrtUtbetalingsgradPerArbeidsforhold.find {
                 it.arbeidsforhold == arbeidsforhold
@@ -192,7 +195,6 @@ object BeregnUtbetalingsgrader {
             if (overstyrtInput != null && overstyrtInput.overstyrtUtbetalingsgradPerArbeidsforhold.any { it.arbeidsforhold == arbeidsforhold }) {
                 utbetalingsgrader[arbeidsforhold] = utledGradForOverstyrte(arbeidsforhold, info, overstyrtInput)
             }
-            // Arbeidsforhold uten normalarbeidstid ignoreres
             else if (info.jobberNormalt > Duration.ZERO) {
                 // Finner prosentandel for aktivitet
                 val fordelingsprosent = fordeling[arbeidsforhold]

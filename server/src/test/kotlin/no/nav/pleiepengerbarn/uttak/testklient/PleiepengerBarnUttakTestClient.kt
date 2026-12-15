@@ -32,6 +32,24 @@ internal class PleiepengerBarnUttakTestClient(
         )
     }
 
+    internal fun simulerUttaksplanForGui(grunnlag: Uttaksgrunnlag): ResponseEntity<Simulering> {
+        return restTemplate.exchange(
+            UttakplanApi.UttaksplanForGuiPath,
+            HttpMethod.POST,
+            HttpEntity<Any>(grunnlag, headers()),
+            Simulering::class.java
+        )
+    }
+
+    internal fun hentUttaksplanForGui(behandlingUUID: BehandlingUUID): ResponseEntity<Uttaksplan> {
+        return restTemplate.exchange(
+            UttakplanApi.UttaksplanForGuiPath + "?behandlingUUID=$behandlingUUID",
+            HttpMethod.GET,
+            HttpEntity<Any>(headers()),
+            Uttaksplan::class.java
+        )
+    }
+
     internal fun simulerUttaksplanLivetsSluttfase(grunnlag: Uttaksgrunnlag): ResponseEntity<SimuleringLivetsSluttfase> {
         return restTemplate.exchange(
             UttakplanApi.UttaksplanSimuleringSluttfasePath,
