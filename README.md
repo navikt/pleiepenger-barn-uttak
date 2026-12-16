@@ -4,6 +4,14 @@ Applikasjon som behandler uttaksplaner for ytelsen "pleiepenger for sykt barn".
 
 Uttaksplaner lagres per behandling, og inneholder alle perioder for denne og tidligere behandlinger på en sak.
 
+## Uttaksplan for visning
+
+`GET /uttaksplanForVisning?behandlingUUID=...` henter lagret plan og legger til manglende aktiviteter med normalarbeidstid 0 og utbetalingsgrad 0. Arbeidstid hentes fra det lagrede regelgrunnlaget til periodens kildebehandling. Parameteren `slåSammenLikePerioder` kan brukes etter berikingen.
+
+`POST /uttaksplanForVisning` tar samme grunnlag som vanlig simulering og returnerer `Simulering`. Berikingen skjer etter regelkjøring og endringssammenligning. Nye perioder bruker innsendt arbeidsgrunnlag, mens videreførte perioder bruker grunnlaget fra kildebehandlingen.
+
+Visningsendepunktene lagrer ikke resultatet. Ordinære endepunkter bruker fortsatt beregningsplanen uten visningsberiking.
+
 ## Datamodell
 
 Toppnivået i en uttaksplan heter Uttaksresultat. Et uttaksresultat inneholder uttaksperioder, og hver uttaksperiode har en utbetalingsgrad per arbeidsforhold.

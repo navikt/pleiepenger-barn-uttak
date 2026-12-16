@@ -46,6 +46,32 @@ class UttakplanApiTest(@Autowired val restTemplate: TestRestTemplate) {
 
 
     @Test
+    internal fun `Visning inkluderer aktiviteter med normalarbeidstid 0 uten å endre lagret plan`() {
+        val periode = LukketPeriode("2020-01-06/2020-01-10")
+        val aktivitetMed0Normalarbeidstid = Arbeidsforhold("FL")
+        val grunnlag = lagGrunnlag(
+            søknadsperiode = periode,
+            arbeid = listOf(
+                Arbeid(ARBEIDSFORHOLD1, mapOf(periode to ArbeidsforholdPeriodeInfo(FULL_DAG, Duration.ZERO))),
+                Arbeid(aktivitetMed0Normalarbeidstid, mapOf(periode to ArbeidsforholdPeriodeInfo(Duration.ZERO, Duration.ZERO)))
+            ),
+            pleiebehov = mapOf(periode to Pleiebehov.PROSENT_100)
+        )
+        val simulert = testClient.simulerUttaksplanForVisning(grunnlag)
+        assertThat(simulert.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(simulert.body!!.simulertUttaksplan.perioder.values.first().utbetalingsgrader).hasSize(2)
+        assertThat(testClient.hentUttaksplan(grunnlag.behandlingUUID).statusCode).isEqualTo(HttpStatus.NO_CONTENT)
+
+        val opprettet = testClient.opprettUttaksplan(grunnlag).body!!
+        assertThat(opprettet.perioder.values.first().utbetalingsgrader).hasSize(1)
+        val lagret = testClient.hentUttaksplan(grunnlag.behandlingUUID).body!!
+        val visningsplan = testClient.hentUttaksplanForVisning(grunnlag.behandlingUUID)
+        assertThat(visningsplan.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(visningsplan.body!!.perioder.values.first().utbetalingsgrader).hasSize(2)
+        assertThat(testClient.hentUttaksplan(grunnlag.behandlingUUID).body).isEqualTo(lagret)
+    }
+
+    @Test
     internal fun `Enkelt uttak på et arbeidsforhold`() {
         val søknadsperiode = LukketPeriode("2020-01-01/2020-01-10")
         val grunnlag = lagGrunnlag(
