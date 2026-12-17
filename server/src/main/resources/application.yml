@@ -7,8 +7,8 @@ server:
 no.nav.security.jwt:
   issuer:
     azure:
-      discoveryurl: http://vtp:8060/rest/azuread/.well-known/openid-configuration
-      accepted_audience: OIDC,http://localhost/nais-sts/audience
+      discoveryurl: ${AZURE_APP_WELL_KNOWN_URL}
+      accepted_audience: ${AZURE_APP_CLIENT_ID}
 
 management:
   endpoint:
