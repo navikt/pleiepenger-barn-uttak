@@ -45,15 +45,37 @@ internal class UttaksplanForVisningTest {
         val uuid = UUID.fromString(grunnlag.behandlingUUID)
         val plan = beregnPlan()
         `when`(repository.hent(uuid)).thenReturn(plan)
-        `when`(repository.hentArbeid(uuid)).thenReturn(grunnlag.arbeid)
+        `when`(repository.hentArbeid(listOf(uuid))).thenReturn(mapOf(uuid to grunnlag.arbeid))
 
         val resultat = api.hentUttaksplanForVisning(grunnlag.behandlingUUID).body!!
 
         assertThat(resultat.perioder.values.first().utbetalingsgrader).hasSize(2)
         assertThat(plan.perioder.values.first().utbetalingsgrader).hasSize(1)
         assertThat(resultat.kvoteInfo).isEqualTo(plan.kvoteInfo)
-        verify(repository).hentArbeid(uuid)
+        verify(repository).hentArbeid(listOf(uuid))
         verify(repository).hent(uuid)
+        verifyNoMoreInteractions(repository)
+    }
+
+    @Test
+    fun `Hent for visning henter alle unike kildebehandlinger i ett kall`() {
+        val uuid = UUID.fromString(grunnlag.behandlingUUID)
+        val annenUuid = UUID.randomUUID()
+        val info = beregnPlan().perioder.getValue(periode)
+        val plan = Uttaksplan(mapOf(
+            LukketPeriode("2020-01-06/2020-01-07") to info,
+            LukketPeriode("2020-01-08/2020-01-09") to info,
+            LukketPeriode("2020-01-10/2020-01-10") to info.copy(kildeBehandlingUUID = annenUuid.toString())
+        ))
+        `when`(repository.hent(uuid)).thenReturn(plan)
+        `when`(repository.hentArbeid(listOf(uuid, annenUuid))).thenReturn(
+            mapOf(uuid to grunnlag.arbeid, annenUuid to grunnlag.arbeid))
+
+        val resultat = api.hentUttaksplanForVisning(grunnlag.behandlingUUID).body!!
+
+        assertThat(resultat.perioder.values).allSatisfy { assertThat(it.utbetalingsgrader).hasSize(2) }
+        verify(repository).hent(uuid)
+        verify(repository).hentArbeid(listOf(uuid, annenUuid))
         verifyNoMoreInteractions(repository)
     }
 
@@ -85,7 +107,7 @@ internal class UttaksplanForVisningTest {
         val tidligereArbeid = grunnlag.arbeid.map { it.copy(perioder = mapOf(tidligerePeriode to it.perioder.getValue(periode))) }
         val uuid = UUID.fromString(grunnlag.behandlingUUID)
         `when`(repository.hent(uuid)).thenReturn(forrigePlan)
-        `when`(repository.hentArbeid(kildeUuid)).thenReturn(tidligereArbeid)
+        `when`(repository.hentArbeid(listOf(kildeUuid))).thenReturn(mapOf(kildeUuid to tidligereArbeid))
 
         val resultat = api.simulerUttaksplanForVisning(grunnlag).body!!
 
@@ -93,7 +115,7 @@ internal class UttaksplanForVisningTest {
         assertThat(resultat.perioder.getValue(periode).utbetalingsgrader).hasSize(2)
         assertThat(forrigePlan.perioder.getValue(tidligerePeriode).utbetalingsgrader).hasSize(1)
         verify(repository).hent(uuid)
-        verify(repository).hentArbeid(kildeUuid)
+        verify(repository).hentArbeid(listOf(kildeUuid))
         verifyNoMoreInteractions(repository)
     }
 

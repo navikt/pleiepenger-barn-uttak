@@ -122,8 +122,12 @@ class UttakplanApi {
         uttaksplan: Uttaksplan,
         kjentArbeid: Map<BehandlingUUID, List<Arbeid>> = emptyMap()
     ): Map<BehandlingUUID, List<Arbeid>> {
-        return uttaksplan.perioder.values.map { it.kildeBehandlingUUID }.distinct().associateWith { kilde ->
-            kjentArbeid[kilde] ?: uttakRepository.hentArbeid(UUID.fromString(kilde))
+        val kildeBehandlinger = uttaksplan.perioder.values.map { it.kildeBehandlingUUID }.distinct()
+        val behandlingerSomManglerArbeid = kildeBehandlinger.filterNot(kjentArbeid::containsKey).map(UUID::fromString)
+        val hentetArbeid = if (behandlingerSomManglerArbeid.isEmpty()) emptyMap()
+            else uttakRepository.hentArbeid(behandlingerSomManglerArbeid)
+        return kildeBehandlinger.associateWith { kilde ->
+            kjentArbeid[kilde] ?: hentetArbeid.getValue(UUID.fromString(kilde))
         }
     }
 

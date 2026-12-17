@@ -107,14 +107,21 @@ internal class UttakRepository {
         slettTidligereUttaksplan(behandlingId)
     }
 
-    internal fun hentArbeid(behandlingId: UUID): List<Arbeid> {
-        val json = jdbcTemplate.queryForObject(
-            "select regel_grunnlag from uttaksresultat where behandling_id = :behandling_id and slettet=false",
-            mapOf("behandling_id" to behandlingId),
-            String::class.java
-        ) ?: throw IllegalStateException("Mangler regelgrunnlag for behandling $behandlingId")
-        val arbeid = mapper.readTree(json).required("arbeid")
-        return mapper.readerForListOf(Arbeid::class.java).readValue(arbeid)
+    internal fun hentArbeid(behandlingIder: List<UUID>): Map<UUID, List<Arbeid>> {
+        if (behandlingIder.isEmpty()) return emptyMap()
+        val arbeidPrBehandling = jdbcTemplate.query(
+            "select behandling_id, regel_grunnlag from uttaksresultat where behandling_id in (:behandling_ider) and slettet=false",
+            mapOf("behandling_ider" to behandlingIder)
+        ) { resultSet, _ ->
+            val behandlingId = UUID.fromString(resultSet.getString("behandling_id"))
+            val arbeid = mapper.readTree(resultSet.getString("regel_grunnlag")).required("arbeid")
+            behandlingId to mapper.readerForListOf(Arbeid::class.java).readValue<List<Arbeid>>(arbeid)
+        }.toMap()
+        val manglendeBehandlinger = behandlingIder.filterNot(arbeidPrBehandling::containsKey)
+        if (manglendeBehandlinger.isNotEmpty()) {
+            throw EmptyResultDataAccessException("Mangler regelgrunnlag for behandlinger $manglendeBehandlinger", behandlingIder.distinct().size)
+        }
+        return arbeidPrBehandling
     }
 
     internal fun hent(saksnummer:Saksnummer): Uttaksplan? {

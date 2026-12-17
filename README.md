@@ -6,7 +6,7 @@ Uttaksplaner lagres per behandling, og inneholder alle perioder for denne og tid
 
 ## Uttaksplan for visning
 
-`GET /uttaksplanForVisning?behandlingUUID=...` henter lagret plan og legger til manglende aktiviteter med normalarbeidstid 0 og utbetalingsgrad 0. Arbeidstid hentes fra det lagrede regelgrunnlaget til periodens kildebehandling. Parameteren `slåSammenLikePerioder` kan brukes etter berikingen.
+`GET /uttaksplanForVisning?behandlingUUID=...` henter lagret plan og legger til manglende aktiviteter med normalarbeidstid 0 og utbetalingsgrad 0. Arbeidstid hentes fra de lagrede regelgrunnlagene til periodenes kildebehandlinger i ett databasekall. Parameteren `slåSammenLikePerioder` kan brukes etter berikingen.
 
 `POST /uttaksplanForVisning` tar samme grunnlag som vanlig simulering og returnerer bare den simulerte `Uttaksplan`. Berikingen skjer etter regelkjøring. Nye perioder bruker innsendt arbeidsgrunnlag, mens videreførte perioder bruker grunnlaget fra kildebehandlingen. Forrige plan berikes ikke og sendes ikke med.
 
