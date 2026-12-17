@@ -59,7 +59,7 @@ class UttakplanApiTest(@Autowired val restTemplate: TestRestTemplate) {
         )
         val simulert = testClient.simulerUttaksplanForVisning(grunnlag)
         assertThat(simulert.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(simulert.body!!.simulertUttaksplan.perioder.values.first().utbetalingsgrader).hasSize(2)
+        assertThat(simulert.body!!.perioder.values.first().utbetalingsgrader).hasSize(2)
         assertThat(testClient.hentUttaksplan(grunnlag.behandlingUUID).statusCode).isEqualTo(HttpStatus.NO_CONTENT)
 
         val opprettet = testClient.opprettUttaksplan(grunnlag).body!!

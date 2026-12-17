@@ -32,12 +32,12 @@ internal class PleiepengerBarnUttakTestClient(
         )
     }
 
-    internal fun simulerUttaksplanForVisning(grunnlag: Uttaksgrunnlag): ResponseEntity<Simulering> {
+    internal fun simulerUttaksplanForVisning(grunnlag: Uttaksgrunnlag): ResponseEntity<Uttaksplan> {
         return restTemplate.exchange(
             UttakplanApi.UttaksplanForVisningPath,
             HttpMethod.POST,
             HttpEntity<Any>(grunnlag, headers()),
-            Simulering::class.java
+            Uttaksplan::class.java
         )
     }
 

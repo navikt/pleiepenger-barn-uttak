@@ -89,16 +89,16 @@ class UttakplanApi {
     @Operation(description = "Simuler uttaksplan for visning uten å lagre resultatet.")
     fun simulerUttaksplanForVisning(
         @RequestBody uttaksgrunnlag: Uttaksgrunnlag
-    ): ResponseEntity<Simulering> {
+    ): ResponseEntity<Uttaksplan> {
         logger.info("Simulerer uttaksplan for visning for behandling=${uttaksgrunnlag.behandlingUUID}")
-        val simulering = simuler(uttaksgrunnlag)
-        val arbeidPrBehandling = mutableMapOf<BehandlingUUID, List<Arbeid>>()
-        val forrige = simulering.forrigeUttaksplan?.let { berikForVisning(it, arbeidPrBehandling) }
-        arbeidPrBehandling[uttaksgrunnlag.behandlingUUID] = uttaksgrunnlag.arbeid
-        return ResponseEntity.ok(simulering.copy(
-            forrigeUttaksplan = forrige,
-            simulertUttaksplan = berikForVisning(simulering.simulertUttaksplan, arbeidPrBehandling)
-        ))
+        uttaksgrunnlag.valider()
+        val forrigeUttaksplan = uttakRepository.hent(UUID.fromString(uttaksgrunnlag.behandlingUUID))
+        val simulertUttaksplan = simulerPlan(uttaksgrunnlag, forrigeUttaksplan)
+        val simulertArbeid = hentArbeidForVisning(
+            simulertUttaksplan,
+            mapOf(uttaksgrunnlag.behandlingUUID to uttaksgrunnlag.arbeid)
+        )
+        return ResponseEntity.ok(UttaksplanForVisningMapper.berik(simulertUttaksplan, simulertArbeid))
     }
 
     @GetMapping(UttaksplanForVisningPath, produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -111,21 +111,20 @@ class UttakplanApi {
         val uuid = try {
             UUID.fromString(behandlingUUID)
         } catch (e: IllegalArgumentException) {
-            return ResponseEntity.badRequest().build()
-        }
+            logger.warn("Ugyldig behandlingUUID=$behandlingUUID", e)
+            return ResponseEntity.badRequest().build()       }
         val plan = uttakRepository.hent(uuid) ?: return ResponseEntity.noContent().build()
-        val visningsplan = berikForVisning(plan, mutableMapOf())
+        val visningsplan = UttaksplanForVisningMapper.berik(plan, hentArbeidForVisning(plan))
         return ResponseEntity.ok(if (slåSammenLikePerioder) visningsplan.slåSammenLikePerioder() else visningsplan)
     }
 
-    private fun berikForVisning(
+    private fun hentArbeidForVisning(
         uttaksplan: Uttaksplan,
-        arbeidPrBehandling: MutableMap<BehandlingUUID, List<Arbeid>>
-    ): Uttaksplan {
-        uttaksplan.perioder.values.map { it.kildeBehandlingUUID }.distinct().forEach { kilde ->
-            arbeidPrBehandling.getOrPut(kilde) { uttakRepository.hentArbeid(UUID.fromString(kilde)) }
+        kjentArbeid: Map<BehandlingUUID, List<Arbeid>> = emptyMap()
+    ): Map<BehandlingUUID, List<Arbeid>> {
+        return uttaksplan.perioder.values.map { it.kildeBehandlingUUID }.distinct().associateWith { kilde ->
+            kjentArbeid[kilde] ?: uttakRepository.hentArbeid(UUID.fromString(kilde))
         }
-        return UttaksplanForVisningMapper.berik(uttaksplan, arbeidPrBehandling)
     }
 
     @Deprecated("Bruk den andre simulerUttaksplan istedet")
@@ -179,14 +178,19 @@ class UttakplanApi {
     private fun simuler(uttaksgrunnlag: Uttaksgrunnlag): Simulering {
         uttaksgrunnlag.valider()
         val forrigeUttaksplan = uttakRepository.hent(UUID.fromString(uttaksgrunnlag.behandlingUUID))
+        val simulertUttaksplan = simulerPlan(uttaksgrunnlag, forrigeUttaksplan)
+        val uttaksplanEndret = SimuleringTjeneste.erResultatEndret(forrigeUttaksplan, simulertUttaksplan)
+        return Simulering(forrigeUttaksplan, simulertUttaksplan, uttaksplanEndret)
+    }
+
+    private fun simulerPlan(uttaksgrunnlag: Uttaksgrunnlag, forrigeUttaksplan: Uttaksplan?): Uttaksplan {
         var simulertUttaksplan = lagUttaksplan(uttaksgrunnlag, forrigeUttaksplan, false)
         if (forrigeUttaksplan != null) {
             simulertUttaksplan =
                 UttaksplanMerger.slåSammenUttaksplaner(forrigeUttaksplan, simulertUttaksplan, uttaksgrunnlag.trukketUttak)
         }
 
-        val uttaksplanEndret = SimuleringTjeneste.erResultatEndret(forrigeUttaksplan, simulertUttaksplan)
-        return Simulering(forrigeUttaksplan, simulertUttaksplan, uttaksplanEndret)
+        return simulertUttaksplan
     }
 
     private fun lagUttaksplan(

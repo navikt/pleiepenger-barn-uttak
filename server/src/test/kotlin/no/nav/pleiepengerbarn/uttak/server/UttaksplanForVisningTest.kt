@@ -29,10 +29,8 @@ internal class UttaksplanForVisningTest {
 
     @Test
     fun `Simulering for visning beriker etter reglene uten å lagre eller endre endringsstatus`() {
-        val simulering = api.simulerUttaksplanForVisning(grunnlag).body!!
-        val simulert = simulering.simulertUttaksplan
+        val simulert = api.simulerUttaksplanForVisning(grunnlag).body!!
 
-        assertThat(simulering.uttakplanEndret).isTrue()
         assertThat(simulert.perioder.values).allSatisfy { info ->
             assertThat(info.endringsstatus).isEqualTo(Endringsstatus.NY)
             assertThat(info.utbetalingsgrader.single { it.arbeidsforhold == aktivitetMed0Normalarbeidstid }.utbetalingsgrad)
@@ -65,18 +63,38 @@ internal class UttaksplanForVisningTest {
     }
 
     @Test
-    fun `Simulering for visning bevarer tidligere arbeidsgrunnlag og endringsflagget`() {
+    fun `Simulering for visning bruker innsendt arbeid uten å hente grunnlag for forrige plan`() {
         val uuid = UUID.fromString(grunnlag.behandlingUUID)
         val plan = beregnPlan()
         `when`(repository.hent(uuid)).thenReturn(plan)
-        `when`(repository.hentArbeid(uuid)).thenReturn(grunnlag.arbeid.filter { it.arbeidsforhold != aktivitetMed0Normalarbeidstid })
 
         val resultat = api.simulerUttaksplanForVisning(grunnlag).body!!
 
-        assertThat(resultat.uttakplanEndret).isFalse()
-        assertThat(resultat.forrigeUttaksplan!!.perioder.values.first().utbetalingsgrader).hasSize(1)
-        assertThat(resultat.simulertUttaksplan.perioder.values.first().utbetalingsgrader).hasSize(2)
+        assertThat(resultat.perioder.values.first().utbetalingsgrader).hasSize(2)
         assertThat(plan.perioder.values.first().utbetalingsgrader).hasSize(1)
+        verify(repository).hent(uuid)
+        verifyNoMoreInteractions(repository)
+    }
+
+    @Test
+    fun `Simulering for visning beriker videreførte perioder med arbeid fra kildebehandlingen`() {
+        val kildeUuid = UUID.randomUUID()
+        val tidligerePeriode = LukketPeriode("2019-12-30/2020-01-03")
+        val info = beregnPlan().perioder.getValue(periode).copy(kildeBehandlingUUID = kildeUuid.toString())
+        val forrigePlan = Uttaksplan(mapOf(tidligerePeriode to info))
+        val tidligereArbeid = grunnlag.arbeid.map { it.copy(perioder = mapOf(tidligerePeriode to it.perioder.getValue(periode))) }
+        val uuid = UUID.fromString(grunnlag.behandlingUUID)
+        `when`(repository.hent(uuid)).thenReturn(forrigePlan)
+        `when`(repository.hentArbeid(kildeUuid)).thenReturn(tidligereArbeid)
+
+        val resultat = api.simulerUttaksplanForVisning(grunnlag).body!!
+
+        assertThat(resultat.perioder.getValue(tidligerePeriode).utbetalingsgrader).hasSize(2)
+        assertThat(resultat.perioder.getValue(periode).utbetalingsgrader).hasSize(2)
+        assertThat(forrigePlan.perioder.getValue(tidligerePeriode).utbetalingsgrader).hasSize(1)
+        verify(repository).hent(uuid)
+        verify(repository).hentArbeid(kildeUuid)
+        verifyNoMoreInteractions(repository)
     }
 
     @Test
@@ -91,7 +109,6 @@ internal class UttaksplanForVisningTest {
         ))
         val uuid = UUID.fromString(grunnlag.behandlingUUID)
         `when`(repository.hent(uuid)).thenReturn(gammelPlan)
-        `when`(repository.hentArbeid(uuid)).thenReturn(grunnlag.arbeid)
         val nyttGrunnlag = grunnlag.copy(
             ytelseType = YtelseType.PLS,
             søktUttak = listOf(SøktUttak(nyPeriode)),
@@ -100,7 +117,7 @@ internal class UttaksplanForVisningTest {
             kravprioritetForBehandlinger = mapOf(LukketPeriode("2020-01-06/2020-03-27") to listOf(grunnlag.behandlingUUID))
         )
 
-        val resultat = api.simulerUttaksplanForVisning(nyttGrunnlag).body!!.simulertUttaksplan
+        val resultat = api.simulerUttaksplanForVisning(nyttGrunnlag).body!!
 
         val delvisOppfylt = resultat.perioder.getValue(LukketPeriode("2020-03-30/2020-03-30"))
         assertThat(delvisOppfylt.uttaksgrad).isEqualByComparingTo(Prosent(50))
