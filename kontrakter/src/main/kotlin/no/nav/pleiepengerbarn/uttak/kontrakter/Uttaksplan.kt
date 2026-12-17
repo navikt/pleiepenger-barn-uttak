@@ -50,6 +50,7 @@ data class Uttaksplan @JsonCreator constructor(
     @JsonProperty("commitId") val commitId: String,
     @JsonProperty("opprettetTidspunkt") val opprettetTidspunkt: OffsetDateTime? = null
 ) {
+    constructor(perioder: Map<LukketPeriode, UttaksperiodeInfo>, trukketUttak: List<LukketPeriode>, kvoteInfo: KvoteInfo?, commitId: String) : this(perioder, trukketUttak, kvoteInfo, commitId, null)
     constructor(perioder: Map<LukketPeriode, UttaksperiodeInfo>, trukketUttak: List<LukketPeriode>) : this(perioder, trukketUttak, null, "")
     constructor(perioder: Map<LukketPeriode, UttaksperiodeInfo>) : this(perioder, listOf())
     constructor() : this(mapOf())
