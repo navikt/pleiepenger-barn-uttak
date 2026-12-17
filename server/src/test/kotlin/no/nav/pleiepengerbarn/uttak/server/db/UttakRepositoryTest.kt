@@ -153,7 +153,8 @@ internal class UttakRepositoryTest {
 
         val uttaksplan = uttakRepository.hent(grunnlag.behandlingUUID)
         assertThat(uttaksplan).isNotNull
-        assertThat(uttaksplan).isEqualTo(uttakJanuar)
+        assertThat(uttaksplan!!.opprettetTidspunkt).isNotNull
+        assertThat(uttaksplan).isEqualTo(uttakJanuar.copy(opprettetTidspunkt = uttaksplan.opprettetTidspunkt))
     }
 
     @Test
@@ -169,7 +170,7 @@ internal class UttakRepositoryTest {
 
         val uttaksplan = uttakRepository.hent(grunnlag.behandlingUUID)
         assertThat(uttaksplan).isNotNull
-        assertThat(uttaksplan).isEqualTo(uttakJanuar)
+        assertThat(uttaksplan).isEqualTo(uttakJanuar.copy(opprettetTidspunkt = uttaksplan!!.opprettetTidspunkt))
     }
 
     @Test
@@ -185,7 +186,7 @@ internal class UttakRepositoryTest {
 
         val uttaksplan = uttakRepository.hent(grunnlag.behandlingUUID)
         assertThat(uttaksplan).isNotNull
-        assertThat(uttaksplan).isEqualTo(uttakJanuar)
+        assertThat(uttaksplan).isEqualTo(uttakJanuar.copy(opprettetTidspunkt = uttaksplan!!.opprettetTidspunkt))
     }
 
     @Test
@@ -197,7 +198,7 @@ internal class UttakRepositoryTest {
 
         val uttaksplan = uttakRepository.hent(grunnlag.behandlingUUID)
         assertThat(uttaksplan).isNotNull
-        assertThat(uttaksplan).isEqualTo(uttakJanuar)
+        assertThat(uttaksplan).isEqualTo(uttakJanuar.copy(opprettetTidspunkt = uttaksplan!!.opprettetTidspunkt))
     }
 
     @Test
@@ -215,7 +216,7 @@ internal class UttakRepositoryTest {
 
         val uttaksplan = uttakRepository.hent(behandlingUUID)
         assertThat(uttaksplan).isNotNull
-        assertThat(uttaksplan).isEqualTo(uttakFebruar)
+        assertThat(uttaksplan).isEqualTo(uttakFebruar.copy(opprettetTidspunkt = uttaksplan!!.opprettetTidspunkt))
     }
 
 
@@ -298,7 +299,8 @@ internal class UttakRepositoryTest {
         val forrigeUttaksplan = uttakRepository.hentForrige(saksnummer, behandlingUUID2)
 
         assertThat(forrigeUttaksplan).isNotNull()
-        assertThat(forrigeUttaksplan).isEqualTo(uttakJanuar)
+        assertThat(forrigeUttaksplan)
+            .isEqualTo(uttakJanuar.copy(opprettetTidspunkt = forrigeUttaksplan!!.opprettetTidspunkt))
     }
 
     @Test
@@ -336,7 +338,8 @@ internal class UttakRepositoryTest {
         val forrigeUttaksplan = uttakRepository.hentForrige(saksnummer, behandlingUUID3)
 
         assertThat(forrigeUttaksplan).isNotNull()
-        assertThat(forrigeUttaksplan).isEqualTo(uttakFebruar)
+        assertThat(forrigeUttaksplan)
+            .isEqualTo(uttakFebruar.copy(opprettetTidspunkt = forrigeUttaksplan!!.opprettetTidspunkt))
     }
 
     @Test
@@ -353,7 +356,8 @@ internal class UttakRepositoryTest {
         val forrigeUttaksplan = uttakRepository.hentForrige(saksnummer, UUID.randomUUID())
 
         assertThat(forrigeUttaksplan).isNotNull()
-        assertThat(forrigeUttaksplan).isEqualTo(uttakJanuar)
+        assertThat(forrigeUttaksplan)
+            .isEqualTo(uttakJanuar.copy(opprettetTidspunkt = forrigeUttaksplan!!.opprettetTidspunkt))
     }
 
     @Test

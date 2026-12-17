@@ -65,6 +65,7 @@ class UttakplanApiTest(@Autowired val restTemplate: TestRestTemplate) {
         val hentResponse = testClient.hentUttaksplan(grunnlag.behandlingUUID)
         assertThat(hentResponse.statusCode).isEqualTo(HttpStatus.OK)
         val uttaksplan = hentResponse.body ?: fail("Mangler uttaksplan")
+        assertThat(uttaksplan.opprettetTidspunkt).isNotNull
 
         uttaksplan.assertOppfylt(
             perioder = listOf(LukketPeriode("2020-01-01/2020-01-03"), LukketPeriode("2020-01-06/2020-01-08")),
