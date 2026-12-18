@@ -6,11 +6,13 @@ import no.nav.pleiepengerbarn.uttak.testklient.FULL_DAG
 import no.nav.pleiepengerbarn.uttak.testklient.nesteSaksnummer
 import no.nav.security.token.support.spring.test.EnableMockOAuth2Server
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.dao.EmptyResultDataAccessException
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.transaction.annotation.Transactional
@@ -45,6 +47,46 @@ internal class UttakRepositoryTest {
 
     @Autowired
     private lateinit var uttakRepository: UttakRepository
+
+    @Test
+    internal fun `Hent arbeid for flere behandlinger bruker bare aktive grunnlag fra de valgte behandlingene`() {
+        val januar = dummyRegelGrunnlag(heleJanuar)
+        val oppdatertJanuar = januar.copy(arbeid = januar.arbeid.map {
+            it.copy(perioder = mapOf(heleJanuar to ArbeidsforholdPeriodeInfo(Duration.ZERO, Duration.ZERO)))
+        })
+        val februar = dummyRegelGrunnlag(heleFebruar)
+        val mars = dummyRegelGrunnlag(heleMars)
+        uttakRepository.lagre(januar, dummyUttaksplan(heleJanuar))
+        uttakRepository.lagre(oppdatertJanuar, dummyUttaksplan(heleJanuar))
+        uttakRepository.lagre(februar, dummyUttaksplan(heleFebruar))
+        uttakRepository.lagre(mars, dummyUttaksplan(heleMars))
+
+        val arbeid = uttakRepository.hentArbeid(listOf(januar.behandlingUUID, februar.behandlingUUID))
+
+        assertThat(arbeid).isEqualTo(mapOf(
+            januar.behandlingUUID to oppdatertJanuar.arbeid,
+            februar.behandlingUUID to februar.arbeid
+        ))
+    }
+
+    @Test
+    internal fun `Hent arbeid feiler hvis noen av behandlingene mangler aktivt grunnlag`() {
+        val januar = dummyRegelGrunnlag(heleJanuar)
+        val februar = dummyRegelGrunnlag(heleFebruar)
+        uttakRepository.lagre(januar, dummyUttaksplan(heleJanuar))
+        uttakRepository.lagre(februar, dummyUttaksplan(heleFebruar))
+        uttakRepository.slett(februar.behandlingUUID)
+
+        assertThatThrownBy {
+            uttakRepository.hentArbeid(listOf(januar.behandlingUUID, februar.behandlingUUID))
+        }.isInstanceOf(EmptyResultDataAccessException::class.java)
+            .hasMessageContaining(februar.behandlingUUID.toString())
+    }
+
+    @Test
+    internal fun `Hent arbeid uten behandlinger gir tomt resultat`() {
+        assertThat(uttakRepository.hentArbeid(emptyList())).isEmpty()
+    }
 
     @Test
     internal fun `Ikke oppfylt uttaksplan skal lagre informasjon om utenlandsperioder`() {
