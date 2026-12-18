@@ -6,6 +6,7 @@ import no.nav.pleiepengerbarn.uttak.regler.NULL_PROSENT
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
+import java.time.OffsetDateTime
 
 internal class UttaksplanExtTest {
 
@@ -30,12 +31,13 @@ internal class UttaksplanExtTest {
             periode1 to dummyUttaksperiodeInfo(),
             periode2 to dummyUttaksperiodeInfo(),
             periode3 to dummyUttaksperiodeInfo()
-        ), trukketUttak = listOf())
+        ), trukketUttak = listOf()).copy(opprettetTidspunkt = OffsetDateTime.parse("2021-08-30T10:15:30Z"))
 
         val nyUttaksplan = uttaksplan.slåSammenLikePerioder()
 
         assertThat(nyUttaksplan.perioder.keys).hasSize(1)
         assertThat(nyUttaksplan.perioder[LukketPeriode("2021-08-09/2021-08-27")]).isEqualTo(dummyUttaksperiodeInfo())
+        assertThat(nyUttaksplan.opprettetTidspunkt).isEqualTo(uttaksplan.opprettetTidspunkt)
     }
 
     @Test

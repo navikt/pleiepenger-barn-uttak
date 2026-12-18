@@ -39,7 +39,11 @@ internal class UttakRepository {
 
     private companion object {
         private val uttaksplanRowMapper = RowMapper {resultSet, _ ->
-            Uttaksresultat(resultSet.getLong("id"), resultSet.getString("commit_id"))
+            Uttaksresultat(
+                resultSet.getLong("id"),
+                resultSet.getString("commit_id"),
+                resultSet.getObject("opprettet_tid", OffsetDateTime::class.java)
+            )
         }
     }
 
@@ -84,7 +88,7 @@ internal class UttakRepository {
     internal fun hent(behandlingId:UUID): Uttaksplan? {
         return try {
             val uttaksresultat = jdbcTemplate.queryForObject(
-                "select id, commit_id from uttaksresultat where behandling_id = :behandling_id and slettet=false",
+                "select id, commit_id, opprettet_tid from uttaksresultat where behandling_id = :behandling_id and slettet=false",
                 mapOf("behandling_id" to behandlingId),
                 uttaksplanRowMapper)
             //NB: Sikkert å anta at uttaksresultat ikke er null, siden EmptyResultDataAccessException skal være kastet dersom den ikke finnes.
@@ -97,7 +101,13 @@ internal class UttakRepository {
             if (trukketUttaksperioder.sjekkOmOverlapp()) {
                 throw IllegalArgumentException("Hent uttaksplan: Overlapp mellom perioder i trukket uttak. $trukketUttaksperioder")
             }
-            Uttaksplan(perioder = perioder, trukketUttak = trukketUttaksperioder, kvoteInfo = kvoteInfo, commitId = uttaksresultat.commitId)
+            Uttaksplan(
+                perioder = perioder,
+                trukketUttak = trukketUttaksperioder,
+                kvoteInfo = kvoteInfo,
+                commitId = uttaksresultat.commitId,
+                opprettetTidspunkt = uttaksresultat.opprettetTidspunkt
+            )
         } catch (e: EmptyResultDataAccessException) {
             null
         }
@@ -165,7 +175,8 @@ internal class UttakRepository {
 
 private data class Uttaksresultat(
     val id: Long,
-    val commitId: String
+    val commitId: String,
+    val opprettetTidspunkt: OffsetDateTime
 )
 
 private enum class Grunnlagstype {

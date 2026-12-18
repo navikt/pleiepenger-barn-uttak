@@ -26,7 +26,13 @@ internal fun Uttaksplan.slåSammenLikePerioder(): Uttaksplan {
         }
     }
 
-    return Uttaksplan(perioder = nyePerioder, trukketUttak = this.trukketUttak, kvoteInfo = this.kvoteInfo, commitId = this.commitId)
+    return Uttaksplan(
+        perioder = nyePerioder,
+        trukketUttak = this.trukketUttak,
+        kvoteInfo = this.kvoteInfo,
+        commitId = this.commitId,
+        opprettetTidspunkt = this.opprettetTidspunkt
+    )
 }
 
 private fun List<LukketPeriode>.slåSammen(allePerioder: Map<LukketPeriode, UttaksperiodeInfo>): List<LukketPeriode> {

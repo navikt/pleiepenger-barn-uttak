@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.*
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.LocalDate
+import java.time.OffsetDateTime
 
 enum class Utfall {
     OPPFYLT,
@@ -46,8 +47,10 @@ data class Uttaksplan @JsonCreator constructor(
     @JsonProperty("perioder") val perioder: Map<LukketPeriode, UttaksperiodeInfo>,
     @JsonProperty("trukketUttak") val trukketUttak: List<LukketPeriode>,
     @JsonProperty("kvoteInfo") val kvoteInfo: KvoteInfo?,
-    @JsonProperty("commitId") val commitId: String
+    @JsonProperty("commitId") val commitId: String,
+    @JsonProperty("opprettetTidspunkt") val opprettetTidspunkt: OffsetDateTime? = null
 ) {
+    constructor(perioder: Map<LukketPeriode, UttaksperiodeInfo>, trukketUttak: List<LukketPeriode>, kvoteInfo: KvoteInfo?, commitId: String) : this(perioder, trukketUttak, kvoteInfo, commitId, null)
     constructor(perioder: Map<LukketPeriode, UttaksperiodeInfo>, trukketUttak: List<LukketPeriode>) : this(perioder, trukketUttak, null, "")
     constructor(perioder: Map<LukketPeriode, UttaksperiodeInfo>) : this(perioder, listOf())
     constructor() : this(mapOf())
